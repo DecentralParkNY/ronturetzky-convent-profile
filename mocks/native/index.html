@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garden Pin // Convent</title>
+    <style>
+        :root {
+            --forest: #0a1a0a;
+            --lime: #ccff00;
+            --stem: #2d4d2d;
+            --leaf: #4a7a4a;
+            --mono: 'Courier New', monospace;
+        }
+        body {
+            background: var(--forest);
+            color: var(--lime);
+            font-family: var(--mono);
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        nav {
+            display: flex;
+            gap: 20px;
+            padding: 15px;
+            border-bottom: 1px solid var(--stem);
+            background: rgba(10, 26, 10, 0.9);
+            z-index: 100;
+        }
+        nav a {
+            color: var(--leaf);
+            text-decoration: none;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        nav a.active {
+            color: var(--lime);
+            text-decoration: underline;
+        }
+        .screen {
+            display: none;
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+        }
+        h1 {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            border-left: 4px solid var(--lime);
+            padding-left: 10px;
+        }
+        /* Map Mock */
+        #map-canvas {
+            width: 100%;
+            height: 400px;
+            background: #0d250d;
+            border: 1px solid var(--stem);
+            position: relative;
+            cursor: crosshair;
+            background-image: radial-gradient(var(--stem) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .vertex {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--leaf);
+            transform: translate(-50%, -50%);
+        }
+        #seed {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: var(--lime);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--lime);
+            transform: translate(-50%, -50%);
+            cursor: grab;
+            z-index: 10;
+            transition: transform 0.1s ease-out;
+        }
+        .coord-readout {
+            font-size: 10px;
+            margin-top: 10px;
+            color: var(--leaf);
+        }
+        /* List Mock */
+        .resident-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--stem);
+            cursor: pointer;
+        }
+        .resident-row:hover {
+            background: rgba(204, 255, 0, 0.05);
+        }
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--lime);
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <nav id="main-nav">
+        <a href="#/">Pin</a>
+        <a href="#/residents">Garden</a>
+        <a href="#/status">Vibe</a>
+    </nav>
+
+    <div id="screen-home" class="screen">
+        <h1>GARDEN PIN // SPATIAL ANCHOR</h1>
+        <div id="map-canvas">
+            <div id="seed" style="left: 50%; top: 50%"></div>
+        </div>
+        <div class="coord-readout">SENSING VERTEX: <span id="coord-val">0,0</span> | SNAP: <span id="snap-val">NONE</span></div>
+        <p style="font-size: 11px; color: var(--leaf); margin-top: 20px;">Drag the Seed to snap a resident to the building geometry defined in buildings.json.</p>
+    </div>
+
+    <div id="screen-residents" class="screen">
+        <h1>GARDEN DIRECTORY</h1>
+        <div class="resident-row" onclick="location.hash='#/status'">
+            <span><span class="status-dot"></span>salem</span>
+            <span>Bldg_A / Vertex_12</span>
+        </div>
+        <div class="resident-row">
+            <span><span class="status-dot" style="background:var(--stem)"></span>ghost_in_shell</span>
+            <span>Bldg_C / Vertex_04</span>
+        </div>
+        <div class="resident-row">
+            <span><span class="status-dot"></span>root_user</span>
+            <span>Bldg_A / Vertex_01</span>
+        </div>
+    </div>
+
+    <div id="screen-status" class="screen">
+        <h1>LIVE PRESENCE</h1>
+        <div style="border: 1px solid var(--lime); padding: 20px; text-align: center;">
+            <div style="font-size: 2rem; margin-bottom: 10px;">🌿</div>
+            <div>RESIDENT: salem</div>
+            <div style="color: var(--leaf); font-size: 12px; margin-top: 10px;">VIBE: Deep Focus / Synthesizing</div>
+            <div style="font-size: 10px; margin-top: 20px; opacity: 0.6;">LAT: 45.123 | LNG: -73.456</div>
+        </div>
+    </div>
+
+    <script>
+        const seed = document.getElementById('seed');
+        const canvas = document.getElementById('map-canvas');
+        const coordVal = document.getElementById('coord-val');
+        const snapVal = document.getElementById('snap-val');
+
+        // Mock vertices from buildings.json
+        const vertices = [
+            {x: 100, y: 100, id: 'V1'}, {x: 300, y: 100, id: 'V2'},
+            {x: 300, y: 300, id: 'V3'}, {x: 100, y: 300, id: 'V4'},
+            {x: 200, y: 200, id: 'V5'}, {x: 400, y: 200, id: 'V6'}
+        ];
+
+        vertices.forEach(v => {
+            const div = document.createElement('div');
+            div.className = 'vertex';
+            div.style.left = v.x + 'px';
+            div.style.top = v.y + 'px';
+            canvas.appendChild(div);
+        });
+
+        let isDragging = false;
+        seed.onmousedown = () => isDragging = true;
+        window.onmouseup = () => isDragging = false;
+        window.onmousemove = (e) => {
+            if (!isDragging) return;
+            const rect = canvas.getBoundingClientRect();
+            let x = e.clientX - rect.left;
+            let y = e.clientY - rect.top;
+            
+            // Snap logic
+            let closest = null;
+            let minDist = 30;
+            vertices.forEach(v => {
+                const d = Math.hypot(v.x - x, v.y - y);
+                if (d < minDist) {
+                    minDist = d;
+                    closest = v;
+                }
+            });
+
+            if (closest) {
+                x = closest.x;
+                y = closest.y;
+                snapVal.innerText = closest.id;
+            } else {
+                snapVal.innerText = 'NONE';
+            }
+
+            seed.style.left = x + 'px';
+            seed.style.top = y + 'px';
+            coordVal.innerText = `${Math.round(x)},${Math.round(y)}`;
+        };
+
+        function route() {
+            const hash = location.hash || '#/';
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+            
+            if (hash === '#/') document.getElementById('screen-home').classList.add('active');
+            else if (hash === '#/residents') document.getElementById('screen-residents').classList.add('active');
+            else if (hash === '#/status') document.getElementById('screen-status').classList.add('active');
+            
+            const activeLink = document.querySelector(`nav a[href="${hash}"]`);
+            if (activeLink) activeLink.classList.add('active');
+        }
+
+        window.onhashchange = route;
+        route();
+    </script>
+</body>
+</html>
